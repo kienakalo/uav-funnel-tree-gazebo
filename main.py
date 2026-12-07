@@ -131,6 +131,8 @@ def stage_commands(name, args):
         goal = args.goal if args.goal is not None else target
         steps[0]['run'] += ['--geom', str(geom), '--goal', str(goal),
                             '--scene', str(CROP)]
+        if not args.no_surface:
+            steps[0]['run'] += ['--surface', str(SURFACE)]
         steps[1]['run'] += ['--mission', mission, '--goal', str(goal),
                             '--no-build']
         steps[2]['run'] += ['--mission', mission, '--goal', str(goal)]
@@ -195,6 +197,9 @@ def main():
                              '(default: the envelope target corner)')
     parser.add_argument('--headless', action='store_true',
                         help='Simulate: no Gazebo GUI')
+    parser.add_argument('--no-surface', action='store_true',
+                        help='Simulate: do not draw the triangulated surface '
+                             'over the city')
     args = parser.parse_args()
 
     if args.stage == 'flow':

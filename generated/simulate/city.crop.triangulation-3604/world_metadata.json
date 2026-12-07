@@ -4,6 +4,8 @@
   "goal_vertex": 3604,
   "geom": "generated/routes/city.crop.triangulation.geom",
   "scene": "data/processed/meshes/city.crop.off",
+  "surface": "data/processed/meshes/city.crop.triangulation.off",
+  "surface_transparency": 0.55,
   "world": "funnel_sim_city_crop_triangulation_3604",
   "visual_format": "glb",
   "visual_normals": true,

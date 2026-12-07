@@ -36,6 +36,25 @@
         </visual>
       </link>
     </model>
+    <model name="navigation_surface">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <mesh>
+              <uri>city.sim.surface.stl</uri>
+            </mesh>
+          </geometry>
+          <cast_shadows>false</cast_shadows>
+          <transparency>0.55</transparency>
+          <material>
+            <ambient>0.2 0.7 0.4 0.45</ambient>
+            <diffuse>0.2 0.7 0.4 0.45</diffuse>
+            <emissive>0.05 0.2 0.1 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
     <model name="planned_route">
       <static>true</static>
       <link name="link">

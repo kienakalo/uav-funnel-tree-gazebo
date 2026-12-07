@@ -72,6 +72,8 @@ python3 main.py simulate --goal 3604 --headless
 
 - `--goal` là chỉ số đỉnh = chỉ số dòng trong GEOM; mặc định là đích của envelope
   (**3604**).
+- Envelope được vẽ mờ đè lên thành phố (`<transparency>0.55</transparency>`,
+  không đổ bóng); tắt bằng `--no-surface`.
 - `build_world.py` rút tuyến 157 điểm còn 11 waypoint (30,21 m), dựng world; 
   `run_simulate.sh` bay; `validate.py` chấm telemetry.
 - Lần chạy mẫu: 129 dòng telemetry, 12,9 s bay, sai số lớn nhất **0,900 m**,

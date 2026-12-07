@@ -7,9 +7,11 @@
 
 Input:  generated/routes/<mesh>.geom      (stage plan; one path per vertex)
         data/processed/meshes/city.crop.off   (or --scene)
+        data/processed/meshes/city.crop.triangulation.off  (or --surface)
 Output: generated/simulate/<mesh>-<goal>/
           city.sim.glb               Z-up visual
           city.sim.collision.stl     decimated collision mesh
+          city.sim.surface.stl       navigation surface, drawn translucent
           funnel_physics.sdf
           flown_route.json           route in the plugin's schema
           world_metadata.json        parameters and counts of this build
@@ -182,7 +184,7 @@ def world_name(mission, goal):
 
 
 def build_meshes(scene, out, collision_cell, full_collision,
-                 visual_format, with_surface):
+                 visual_format, surface=None):
     scene = Path(scene)
     if scene.suffix.lower() == '.off':
         vertices, faces = read_off(scene)
@@ -217,9 +219,20 @@ def build_meshes(scene, out, collision_cell, full_collision,
     collision = out / 'city.sim.collision.stl'
     write_stl(collision, collision_points, collision_faces)
 
+    surface_stl = None
+    if surface is not None:
+        surface = Path(surface)
+        if not surface.is_file():
+            fail(f'missing surface {surface}')
+        surface_vertices, surface_faces = read_off(surface)
+        surface_stl = out / 'city.sim.surface.stl'
+        write_stl(surface_stl, surface_vertices, surface_faces)
+        print(f'Surface: {relative(surface_stl)} — '
+              f'{len(surface_faces)} triangles', flush=True)
+
     return {'visual': visual, 'visual_triangles': int(visual_triangles),
             'collision': collision, 'collision_stats': collision_stats,
-            'surface_stl': None,
+            'surface_stl': surface_stl,
             'center': (vertices.min(axis=0) + vertices.max(axis=0)) / 2,
             'extent': float((vertices.max(axis=0) - vertices.min(axis=0)).max())}
 
@@ -355,9 +368,12 @@ def build_sdf(out, world, route, meshes, surface_stl):
         envelope_link = ET.SubElement(envelope, 'link', name='link')
         envelope_visual = ET.SubElement(envelope_link, 'visual', name='visual')
         mesh_element(envelope_visual, surface_stl.name)
+        ET.SubElement(envelope_visual, 'cast_shadows').text = 'false'
+        ET.SubElement(envelope_visual, 'transparency').text = '0.55'
         envelope_material = ET.SubElement(envelope_visual, 'material')
-        ET.SubElement(envelope_material, 'ambient').text = '0.2 0.7 0.4 0.35'
-        ET.SubElement(envelope_material, 'diffuse').text = '0.2 0.7 0.4 0.35'
+        ET.SubElement(envelope_material, 'ambient').text = '0.2 0.7 0.4 0.45'
+        ET.SubElement(envelope_material, 'diffuse').text = '0.2 0.7 0.4 0.45'
+        ET.SubElement(envelope_material, 'emissive').text = '0.05 0.2 0.1 1'
 
     add_route_line(world_element, route['waypoints'])
 
@@ -464,7 +480,11 @@ def main():
                         help=f'GEOM path file (default: {DEFAULT_GEOM.relative_to(ROOT)})')
     parser.add_argument('--goal', type=int, required=True,
                         help='Goal vertex: the line index in the GEOM file')
-    parser.add_argument('--scene', type=Path, default=DEFAULT_SCENE)
+    parser.add_argument('--scene', type=Path, default=DEFAULT_SCENE,
+                        help='City mesh used for the visual and the collision STL')
+    parser.add_argument('--surface', type=Path, default=None,
+                        help='Optional navigation surface (OFF) drawn translucent '
+                             'over the city')
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--collision-grid', type=float, default=1.0, metavar='M',
                         help='Vertex clustering cell for collision (default: 1.0 m)')
@@ -520,6 +540,8 @@ def main():
         meshes = {
             'visual': out / ('city.sim.glb' if args.visual == 'glb' else 'city.sim.stl'),
             'collision': out / 'city.sim.collision.stl',
+            'surface_stl': (out / 'city.sim.surface.stl'
+                            if (out / 'city.sim.surface.stl').is_file() else None),
         }
         if not meshes['visual'].is_file():
             fail(f'{relative(meshes["visual"])} is missing')
@@ -531,13 +553,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     world = world_name(mission, goal)
     meshes = build_meshes(args.scene, out, args.collision_grid,
-                          args.collision == 'full', args.visual, False)
+                          args.collision == 'full', args.visual, args.surface)
     payload = build_route(record, goal, goal_vertex, waypoints, world,
                           args.speed, args.max_accel, args.dwell,
                           args.start_delay)
     (out / 'flown_route.json').write_text(json.dumps(payload, indent=2) + '\n',
                                           encoding='utf-8')
-    sdf = build_sdf(out, world, payload, meshes, None)
+    sdf = build_sdf(out, world, payload, meshes, meshes['surface_stl'])
 
     metadata = {
         'mission': mission,
@@ -545,6 +567,8 @@ def main():
         'goal_vertex': goal_vertex,
         'geom': str(relative(geom_path)),
         'scene': str(relative(args.scene)),
+        'surface': (str(relative(args.surface)) if args.surface else None),
+        'surface_transparency': 0.55 if args.surface else None,
         'world': world,
         'visual_format': args.visual,
         'visual_normals': args.visual == 'glb',
