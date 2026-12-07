@@ -74,7 +74,33 @@ def route_length(points):
                for index in range(1, len(points)))
 
 
-def render(geom_path, output, mesh_dir, limit, goal, show):
+def default_goal(geom_path, routes):
+    """The line Gazebo flies by default: the envelope target corner.
+
+    `main.py simulate` defaults to the crop corner opposite the source, so the
+    image and the flight show the same route. Other meshes fall back to their
+    longest path.
+    """
+    if geom_path.stem == 'city.crop.triangulation':
+        crop = ROOT / 'data/processed/meshes/city.crop.off'
+        surface = ROOT / 'data/processed/meshes/city.crop.triangulation.off'
+        if crop.is_file() and surface.is_file():
+            from mesh_off import read_off
+            crop_points, _ = read_off(crop)
+            surface_points, _ = read_off(surface)
+            high = crop_points.max(axis=0)
+            distance = ((surface_points[:, 0] - high[0]) ** 2
+                        + (surface_points[:, 1] - high[1]) ** 2)
+            return int(distance.argmin())
+    candidates = [(index, route) for index, route in enumerate(routes)
+                  if len(route) >= 2 and route[0] != route[-1]]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: route_length(item[1]))[0]
+
+
+def render(geom_path, output, mesh_dir, limit, goal, show,
+           elev=42., azim=-55., zoom=1.2, dense_limit=60):
     routes = read_geom(geom_path)
     mesh_path = Path(mesh_dir) / f'{geom_path.stem}.off'
     if not mesh_path.is_file():
@@ -84,7 +110,8 @@ def render(geom_path, output, mesh_dir, limit, goal, show):
     figure = plt.figure(figsize=(10, 9))
     axes = figure.add_subplot(111, projection='3d')
     axes.plot_trisurf(points[:, 0], points[:, 1], points[:, 2], triangles=faces,
-                      cmap='viridis', linewidth=0., alpha=.55)
+                      cmap='viridis', linewidth=0., alpha=.55,
+                      antialiased=len(faces) <= 20000)
 
     reachable = [(index, route) for index, route in enumerate(routes)
                  if len(route) >= 2 and route[0] != route[-1]]
@@ -93,19 +120,32 @@ def render(geom_path, output, mesh_dir, limit, goal, show):
         axes.scatter(*start, color='#167a40', s=90, depthshade=False, zorder=5,
                      label='START')
 
-    if limit > 0 and len(reachable) > limit:
+    # A 4489-line envelope cannot be drawn: keep only the route Gazebo flies.
+    # A fixture has a handful of lines, so every one of them is drawn.
+    if limit is None:
+        limit = 0 if len(reachable) > dense_limit else -1
+    if limit < 0:
+        chosen = reachable
+    elif limit == 0:
+        chosen = []
+    elif len(reachable) > limit:
         chosen = sorted(reachable, key=lambda item: route_length(item[1]),
                         reverse=True)[:limit]
     else:
         chosen = reachable
-    for number, (_, route) in enumerate(chosen, 1):
+    labelled = goal is not None or len(chosen) <= 12
+    for number, (index, route) in enumerate(chosen, 1):
         waypoints = np.array(route)
+        colour = COLOURS[(number - 1) % len(COLOURS)]
         axes.plot(waypoints[:, 0], waypoints[:, 1], waypoints[:, 2],
-                  color=COLOURS[(number - 1) % len(COLOURS)], linewidth=1.,
-                  alpha=.85, label=None)
-        axes.scatter(*waypoints[-1], color=COLOURS[(number - 1) % len(COLOURS)],
-                     marker='*', s=40, depthshade=False, zorder=4)
+                  color=colour, linewidth=1., alpha=.85,
+                  label=(f'line {index} — {route_length(route):.2f} m'
+                         if labelled else None))
+        axes.scatter(*waypoints[-1], color=colour, marker='*', s=40,
+                     depthshade=False, zorder=4)
 
+    if goal is None and limit == 0:
+        goal = default_goal(geom_path, routes)
     if goal is not None and not (0 <= goal < len(routes) and len(routes[goal]) >= 2):
         # The same --goal is passed for every GEOM; fixtures are much smaller.
         goal = None
@@ -116,14 +156,16 @@ def render(geom_path, output, mesh_dir, limit, goal, show):
                   label=f'goal {goal} — {route_length(routes[goal]):.2f} m')
         axes.scatter(*highlighted[-1], color='#c0392b', marker='*', s=140,
                      depthshade=False, zorder=6, label='GOAL')
-        axes.legend(loc='upper left')
+    if labelled and (chosen or goal is not None):
+        axes.legend(loc='upper left', fontsize=8)
 
     span = points.max(axis=0) - points.min(axis=0)
-    axes.set_box_aspect(tuple(float(value) or 1. for value in span))
+    axes.set_box_aspect(tuple(float(value) or 1. for value in span), zoom=zoom)
+    axes.view_init(elev=elev, azim=azim)
     axes.set_xlabel('X')
     axes.set_ylabel('Y')
     axes.set_zlabel('Z')
-    shown = len(chosen) if not (limit > 0 and len(reachable) > limit) else limit
+    shown = len(chosen)
     title = f'{geom_path.stem} — {len(routes)} paths, showing {shown}'
     if goal is not None:
         title += f', goal {goal}'
@@ -154,10 +196,19 @@ def main():
                         help='Folder holding the OFF mesh with the same stem')
     parser.add_argument('--output', type=Path, default=DEFAULT_INPUT,
                         help='PNG folder (default: generated/routes)')
-    parser.add_argument('--max-routes', type=int, default=60, metavar='N',
-                        help='Draw at most N routes, the longest ones (default: 60)')
+    parser.add_argument('--max-routes', type=int, default=None, metavar='N',
+                        help='Draw at most N context routes, the longest ones. '
+                             'Default: every line when the GEOM has at most 60, '
+                             'otherwise only the selected route; -1 draws every '
+                             'route, 0 only the selected one')
     parser.add_argument('--goal', type=int, default=None,
-                        help='Highlight this line of every GEOM file')
+                        help='Highlight this line (default: the one Gazebo flies)')
+    parser.add_argument('--elev', type=float, default=42.,
+                        help='Camera elevation in degrees (default: 42)')
+    parser.add_argument('--azim', type=float, default=-55.,
+                        help='Camera azimuth in degrees (default: -55)')
+    parser.add_argument('--zoom', type=float, default=1.2,
+                        help='Box zoom for the 3D axes (default: 1.2)')
     parser.add_argument('--show', action='store_true',
                         help='Open a 3D window instead of writing PNG files')
     args = parser.parse_args()
@@ -176,7 +227,7 @@ def main():
             raise SystemExit(f'route_viz: missing {path}')
         output = args.output / f'{path.stem}.png'
         image = render(path, output, args.meshes, args.max_routes, args.goal,
-                       args.show)
+                       args.show, args.elev, args.azim, args.zoom)
         if image is not None:
             print(f'Save at: {image}')
     if not args.show:

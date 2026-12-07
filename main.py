@@ -34,8 +34,7 @@ STAGES = {
         {'run': [PYTHON, 'tools/data/glb2off.py', '--force']},
         {'run': [PYTHON, 'tools/data/crop_mesh.py', '--force']},
         {'run': [PYTHON, 'tools/data/triangulation.py', '--force']},
-        {'run': [PYTHON, 'tools/data/data_viz.py', '--all',
-                 '--skip', 'city.glb2off.off']},
+        {'run': [PYTHON, 'tools/data/data_viz.py', '--all']},
     ],
     'plan': [
         {'run': [PYTHON, 'tools/plan/ft_main.py']},

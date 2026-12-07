@@ -60,6 +60,10 @@ Envelope 0,5 m có **4489 đỉnh / 8712 mặt**. Plan giải 205 lượt lan ph
 cả 4489 đỉnh, mất khoảng **5 phút**. Từ nguồn 884 tới đích 3604: đường thẳng
 **28,59 m**, đường đi **30,21 m**.
 
+Sau đó `route_viz.py` vẽ `generated/routes/<mesh>.png`: fixture vẽ **mọi** tuyến
+(legend ghi `line N — dài mét` khi ≤ 12 tuyến), còn envelope 4489 dòng chỉ vẽ
+**tuyến Gazebo bay** để ảnh đọc được. Góc nhìn `--elev/--azim/--zoom` đổi được.
+
 ## 4. Simulate
 
 `simulate` lấy **một dòng** của `city.crop.triangulation.geom` làm tuyến và dựng
