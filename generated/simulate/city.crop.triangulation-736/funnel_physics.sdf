@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <sdf version="1.9">
-  <world name="funnel_sim_city_crop_triangulation_476">
+  <world name="funnel_sim_city_crop_triangulation_736">
     <physics name="1ms" type="ignored">
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>
@@ -40,11 +40,11 @@
       <static>true</static>
       <link name="link">
         <visual name="segment_0">
-          <pose>-5.705 -5.739 5.840 0 1.223136 0.810683</pose>
+          <pose>-5.012 -4.907 5.748 0 1.219137 0.831102</pose>
           <geometry>
             <cylinder>
               <radius>0.15</radius>
-              <length>5.104803</length>
+              <length>7.416907</length>
             </cylinder>
           </geometry>
           <material>
@@ -54,11 +54,11 @@
           </material>
         </visual>
         <visual name="segment_1">
-          <pose>-3.570 -3.456 6.861 0 1.365139 0.846199</pose>
+          <pose>-1.142 -0.667 8.586 0 0.965950 0.830576</pose>
           <geometry>
             <cylinder>
               <radius>0.15</radius>
-              <length>1.484745</length>
+              <length>5.491211</length>
             </cylinder>
           </geometry>
           <material>
@@ -68,11 +68,11 @@
           </material>
         </visual>
         <visual name="segment_2">
-          <pose>-1.789 -1.456 8.362 0 0.965688 0.842292</pose>
+          <pose>1.191 1.797 10.552 0 1.228515 0.777646</pose>
           <geometry>
             <cylinder>
               <radius>0.15</radius>
-              <length>4.744648</length>
+              <length>2.411238</length>
             </cylinder>
           </geometry>
           <material>
@@ -82,25 +82,11 @@
           </material>
         </visual>
         <visual name="segment_3">
-          <pose>0.755 1.250 10.334 0 1.231558 0.787302</pose>
+          <pose>4.727 4.995 10.957 0 1.570796 0.722026</pose>
           <geometry>
             <cylinder>
               <radius>0.15</radius>
-              <length>3.741940</length>
-            </cylinder>
-          </geometry>
-          <material>
-            <ambient>1 0.5 0.03 1</ambient>
-            <diffuse>1 0.5 0.03 1</diffuse>
-            <emissive>0.5 0.2 0.0 1</emissive>
-          </material>
-        </visual>
-        <visual name="segment_4">
-          <pose>4.727 4.948 10.957 0 1.570796 0.731621</pose>
-          <geometry>
-            <cylinder>
-              <radius>0.15</radius>
-              <length>7.328796</length>
+              <length>7.266532</length>
             </cylinder>
           </geometry>
           <material>
@@ -110,7 +96,7 @@
           </material>
         </visual>
         <visual name="point_0">
-          <pose>-7.359 -7.478 4.970 0 0 0</pose>
+          <pose>-7.359 -7.478 4.470 0 0 0</pose>
           <geometry>
             <sphere>
               <radius>0.7</radius>
@@ -123,7 +109,7 @@
           </material>
         </visual>
         <visual name="point_1">
-          <pose>-4.052 -4.000 6.710 0 0 0</pose>
+          <pose>-2.665 -2.335 7.025 0 0 0</pose>
           <geometry>
             <sphere>
               <radius>0.45</radius>
@@ -136,7 +122,7 @@
           </material>
         </visual>
         <visual name="point_2">
-          <pose>-3.088 -2.912 7.013 0 0 0</pose>
+          <pose>0.382 1.000 10.148 0 0 0</pose>
           <geometry>
             <sphere>
               <radius>0.45</radius>
@@ -149,7 +135,7 @@
           </material>
         </visual>
         <visual name="point_3">
-          <pose>-0.490 0.000 9.712 0 0 0</pose>
+          <pose>2.000 2.594 10.957 0 0 0</pose>
           <geometry>
             <sphere>
               <radius>0.45</radius>
@@ -162,19 +148,6 @@
           </material>
         </visual>
         <visual name="point_4">
-          <pose>2.000 2.500 10.957 0 0 0</pose>
-          <geometry>
-            <sphere>
-              <radius>0.45</radius>
-            </sphere>
-          </geometry>
-          <material>
-            <ambient>1 0.65 0.05 1</ambient>
-            <diffuse>1 0.65 0.05 1</diffuse>
-            <emissive>1 0.65 0.05 1</emissive>
-          </material>
-        </visual>
-        <visual name="point_5">
           <pose>7.453 7.396 10.957 0 0 0</pose>
           <geometry>
             <sphere>
@@ -190,7 +163,7 @@
       </link>
     </model>
     <model name="drone">
-      <pose>-7.358500 -7.478400 4.970300 0.000000 0.000000 0.000000</pose>
+      <pose>-7.358500 -7.478400 4.470300 0.000000 0.000000 0.000000</pose>
       <link name="body">
         <gravity>true</gravity>
         <inertial>

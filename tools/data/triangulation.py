@@ -44,8 +44,8 @@ DEFAULT_OUTPUT = ROOT / 'data/processed/meshes/city.crop.triangulation.off'
 CLEARANCE = 1.5
 HALF_WIDTH = 1.6
 MAX_AXIS_SLOPE = .5
-DEFAULT_CELL = 2.
-DEFAULT_MARGIN = 16.
+DEFAULT_CELL = 1.
+DEFAULT_MARGIN = 6.
 
 
 def relative(path):

@@ -31,7 +31,7 @@ python3 main.py flow       # in lệnh, không chạy
    (3308 đỉnh / 4678 mặt).
 4. `triangulation.py` — dựng envelope an toàn trên chính ô crop (nóc nhà +
    clearance, lan dốc ra 16 m quanh crop) → `city.crop.triangulation.off`
-   (729 đỉnh / 1352 mặt). Đây là mặt thuật toán chạy trên đó; bản crop thô chỉ
+   (961 đỉnh / 1800 mặt). Đây là mặt thuật toán chạy trên đó; bản crop thô chỉ
    là địa hình đầu vào.
 5. `data_viz.py` — ảnh xem.
 
@@ -40,7 +40,7 @@ Không có bước voxel và không có mission json. Đổi vùng crop:
 ```bash
 python3 main.py data --crop-center 20 -10 --crop-size 20 20
 python3 main.py data --crop-bounds -30 30 -30 30
-python3 main.py data --cell 1        # envelope mịn hơn
+python3 main.py data --cell 0.5      # envelope mịn hơn, plan lâu hơn
 ```
 
 ## 3. Plan
@@ -49,16 +49,16 @@ python3 main.py data --cell 1        # envelope mịn hơn
 
 - fixture: `--source 0`;
 - `city.crop.triangulation.off`: source/target là hai góc đối diện của crop, do
-  `main.py` đọc lại từ mesh (không có file sidecar): **source 252**, **goal 476**.
+  `main.py` đọc lại từ mesh (không có file sidecar): **source 224**, **goal 736**.
 
 ```bash
 python3 main.py plan
 python3 main.py plan --source 0 --seconds 1800
 ```
 
-Envelope 2 m có **729 đỉnh / 1352 mặt**. Plan giải 102 lượt lan phễu, tới được
-cả 729 đỉnh, mất khoảng **11 s**. Từ nguồn 252 tới đích 476: đường thẳng
-**21,83 m**, đường đi **22,41 m**.
+Envelope 1 m có **961 đỉnh / 1800 mặt**. Plan giải 91 lượt lan phễu, tới được
+cả 961 đỉnh, mất khoảng **14 s**. Từ nguồn 224 tới đích 736: đường thẳng
+**21,97 m**, đường đi **22,59 m**.
 
 ## 4. Simulate
 
@@ -66,15 +66,15 @@ cả 729 đỉnh, mất khoảng **11 s**. Từ nguồn 252 tới đích 476: đ
 world từ chính envelope đó:
 
 ```bash
-python3 main.py simulate --goal 476 --headless
+python3 main.py simulate --goal 736 --headless
 ```
 
 - `--goal` là chỉ số đỉnh = chỉ số dòng trong GEOM; mặc định là đích của envelope
-  (**476**).
-- `build_world.py` rút tuyến 31 điểm còn 6 waypoint (22,40 m), dựng world; 
+  (**736**).
+- `build_world.py` rút tuyến 63 điểm còn 5 waypoint (22,59 m), dựng world; 
   `run_simulate.sh` bay; `validate.py` chấm telemetry.
-- Lần chạy mẫu: 114 dòng telemetry, 11,4 s bay, sai số lớn nhất **0,249 m**,
-  trung bình **0,032 m**, `valid: true`.
+- Lần chạy mẫu: 114 dòng telemetry, 11,4 s bay, sai số lớn nhất **0,380 m**,
+  trung bình **0,058 m**, `valid: true`.
 
 Folder: `generated/simulate/<geom-stem>-<goal>/`.
 

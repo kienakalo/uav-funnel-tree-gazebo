@@ -1,32 +1,27 @@
 {
   "mission": "city.crop.triangulation",
-  "goal": "476",
-  "goal_vertex": 476,
-  "world": "funnel_sim_city_crop_triangulation_476",
+  "goal": "736",
+  "goal_vertex": 736,
+  "world": "funnel_sim_city_crop_triangulation_736",
   "waypoints": [
     [
       -7.3585,
       -7.4784,
-      4.9703
+      4.4703
     ],
     [
-      -4.0517,
-      -4.0,
-      6.7095
+      -2.665,
+      -2.335,
+      7.0251
     ],
     [
-      -3.0883,
-      -2.9117,
-      7.0127
-    ],
-    [
-      -0.4904,
-      0.0,
-      9.7117
+      0.3815,
+      1.0,
+      10.1476
     ],
     [
       2.0,
-      2.4999,
+      2.5936,
       10.9569
     ],
     [

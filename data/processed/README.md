@@ -20,7 +20,7 @@ Không có sidecar, không có json, không có hash. Tên file theo chuỗi bư
 | Pass-through | Downstream chỉ đọc `processed/`; bản copy byte-identical tách "nguồn" khỏi "đầu vào đã kiểm tra" và phát hiện lệch giữa hai bản. |
 | GLB → OFF | `city.glb` là scene Sketchfab thô: 55 node, transform lồng nhau, material/texture. Bước này bake transform, đổi Y-up → Z-up, chuẩn hoá rộng 200 m và bỏ material. |
 | Crop | Thuật toán theo đúng bản C dựng một cây phụ cho mỗi đỉnh lõm; chạy trên cả thành phố (493 715 đỉnh) là không thực tế. Ô 15 m giữ đủ hình học để plan và simulate, và mọi thứ vẫn tái lập được. |
-| Triangulation | Funnel Tree cần một mặt liên tục, đỉnh dùng chung, đóng kín. Crop thô là triangle soup hở (2366 cạnh biên, 429 fan rời), nên bước này dựng envelope an toàn trên nóc nhà rồi tam giác phân thành lưới ô: 729 đỉnh / 1352 mặt, 0 cạnh phi đa tạp. |
+| Triangulation | Funnel Tree cần một mặt liên tục, đỉnh dùng chung, đóng kín. Crop thô là triangle soup hở (2366 cạnh biên, 429 fan rời), nên bước này dựng envelope an toàn trên nóc nhà rồi tam giác phân thành lưới ô: 961 đỉnh / 1800 mặt, 0 cạnh phi đa tạp. |
 | Visualization | `.off` không có viewer phổ quát; render PNG hoặc cửa sổ 3D để kiểm tra hình học và overlay đường tham chiếu. |
 
 ## Sinh lại
@@ -33,7 +33,7 @@ python3 tools/data/triangulation.py --force
 python3 tools/data/data_viz.py --all --skip city.glb2off.off
 ```
 
-Hoặc `python3 main.py data` (thêm `--fresh` để xoá trước, `--cell 1` cho envelope
+Hoặc `python3 main.py data` (thêm `--fresh` để xoá trước, `--cell 0.5` cho envelope
 mịn hơn).
 
 ## Ghi chú

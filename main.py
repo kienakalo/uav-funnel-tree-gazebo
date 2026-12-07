@@ -180,8 +180,8 @@ def main():
     parser.add_argument('--crop-bounds', nargs=4, type=float,
                         metavar=('XMIN', 'XMAX', 'YMIN', 'YMAX'),
                         help='Crop window; overrides --crop-center/--crop-size')
-    parser.add_argument('--cell', type=float, default=2.,
-                        help='Data: envelope grid cell in metres (default: 2)')
+    parser.add_argument('--cell', type=float, default=1.,
+                        help='Data: envelope grid cell in metres (default: 1)')
     parser.add_argument('--source', type=int, default=0,
                         help='Plan: source vertex for the fixtures (default: 0)')
     parser.add_argument('--seconds', type=float, default=1800.,
