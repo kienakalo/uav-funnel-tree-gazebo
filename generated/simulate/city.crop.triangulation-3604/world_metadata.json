@@ -3,7 +3,7 @@
   "goal": "3604",
   "goal_vertex": 3604,
   "geom": "generated/routes/city.crop.triangulation.geom",
-  "scene": "data/processed/meshes/city.crop.triangulation.off",
+  "scene": "data/processed/meshes/city.crop.off",
   "world": "funnel_sim_city_crop_triangulation_3604",
   "visual_format": "glb",
   "visual_normals": true,
@@ -18,10 +18,10 @@
   "lighting": "directional sun with shadows; visual-only ground plane",
   "collision_mode": "decimated",
   "collision_stats": {
-    "faces_before": 8712,
-    "faces_after": 2641,
-    "vertices_before": 4489,
-    "vertices_after": 1391,
+    "faces_before": 9356,
+    "faces_after": 677,
+    "vertices_before": 6944,
+    "vertices_after": 437,
     "cell": 1.0
   },
   "waypoints": 11,

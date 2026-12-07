@@ -130,7 +130,7 @@ def stage_commands(name, args):
         _, target = surface_endpoints()
         goal = args.goal if args.goal is not None else target
         steps[0]['run'] += ['--geom', str(geom), '--goal', str(goal),
-                            '--scene', str(SURFACE)]
+                            '--scene', str(CROP)]
         steps[1]['run'] += ['--mission', mission, '--goal', str(goal),
                             '--no-build']
         steps[2]['run'] += ['--mission', mission, '--goal', str(goal)]

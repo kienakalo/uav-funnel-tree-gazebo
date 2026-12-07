@@ -63,7 +63,8 @@ cả 4489 đỉnh, mất khoảng **5 phút**. Từ nguồn 884 tới đích 360
 ## 4. Simulate
 
 `simulate` lấy **một dòng** của `city.crop.triangulation.geom` làm tuyến và dựng
-world từ chính envelope đó:
+world từ **`city.crop.off`** — nên Gazebo hiện đúng thành phố trong ô crop, còn
+envelope chỉ là mặt dùng để lập tuyến:
 
 ```bash
 python3 main.py simulate --goal 3604 --headless
