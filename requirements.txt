@@ -1,7 +1,9 @@
-# Stage `data`: fixtures, scene, surface, previews. Versions pinned so the
+# Stage `data`: fixtures, crop, envelope, previews. Versions pinned so the
 # saved surface and figures reproduce exactly on Ubuntu 24.04 / Python 3.12.
 numpy==2.5.4
 matplotlib==3.11.2
 shapely==2.2.0
+# Optional: only `glb2off.py --repair` imports it.
+pymeshfix==0.18.1
 # Transitive dependency of Matplotlib, pinned explicitly for reproducibility.
 pillow==13.0.0

@@ -12,11 +12,10 @@ per mesh under generated/data_viz/.
 
 Examples:
   .venv/bin/python tools/data/data_viz.py --all
-  .venv/bin/python tools/data/data_viz.py L terrain
+  .venv/bin/python tools/data/data_viz.py L star
   .venv/bin/python tools/data/data_viz.py L --show
 """
 import argparse
-import json
 import math
 import sys
 from pathlib import Path
@@ -36,7 +35,6 @@ else:
     matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from figstamp import save as save_stamped
-from figstamp import sha256
 from mesh_off import read_off
 
 DEFAULT_INPUT = ROOT / 'data/processed/meshes'
@@ -55,46 +53,31 @@ LABELS = {
 }
 
 
-def read_sidecar(path):
-    """Parameters of the mesh itself, written by triangulation or glb2off."""
-    sidecar = Path(path).with_suffix('.params.json')
-    if not sidecar.is_file():
-        return {}
-    try:
-        return json.loads(sidecar.read_text(encoding='utf-8'))
-    except ValueError:
-        return {}
-
-
-def read_paths(path):
-    """Read a .paths.json overlay; accepts the wrapper or a bare list."""
-    payload = json.loads(Path(path).read_text(encoding='utf-8'))
-    records = payload['paths'] if isinstance(payload, dict) else payload
+def read_geom(path):
+    """Read a reference ``.geom`` file: one line per vertex, count then points."""
     routes = []
-    for number, record in enumerate(records, 1):
-        if not isinstance(record, list) or len(record) < 2:
-            raise SystemExit(f'{path}: invalid path at entry {number}')
-        route = [tuple(float(value) for value in point) for point in record]
-        if any(len(point) != 3 or not all(math.isfinite(value) for value in point)
-               for point in route):
-            raise SystemExit(f'{path}: invalid coordinates at entry {number}')
+    for number, line in enumerate(Path(path).read_text(encoding='utf-8').splitlines(), 1):
+        tokens = line.replace('[', ' ').replace(']', ' ').split()
+        if not tokens:
+            continue
+        count = int(tokens[0])
+        values = [float(token) for token in tokens[1:]]
+        if len(values) != 3 * count:
+            raise SystemExit(f'{path}: line {number} does not hold {count} points')
+        route = [tuple(values[3 * index:3 * index + 3]) for index in range(count)]
+        if any(not all(math.isfinite(value) for value in point) for point in route):
+            raise SystemExit(f'{path}: invalid coordinates at line {number}')
         routes.append(route)
     return routes
 
 
-def stamp_data(path, points, faces, show_paths, source):
-    """What the picture must carry: the mesh settings and the render options."""
-    record = read_sidecar(path)
-    parameters = dict(record.get('parameters') or {})
-    parameters['expected paths'] = show_paths
+def stamp_data(points, faces, show_paths, source):
+    """What the picture must carry: the mesh counts and the render options."""
+    parameters = {'expected paths': show_paths}
     if source is not None:
         parameters['source'] = source
-    sources = {'mesh_sha256': sha256(path)}
-    for key in ('scene_sha256', 'output_sha256'):
-        if record.get(key):
-            sources[key] = record[key]
     facts = {'vertices': int(len(points)), 'triangles': int(len(faces))}
-    return parameters, facts, sources
+    return parameters, facts
 
 
 def render(path, output, show_paths, source, show):
@@ -106,9 +89,9 @@ def render(path, output, show_paths, source, show):
                       triangles=faces, cmap='viridis',
                       edgecolor='#333333', linewidth=0.2, alpha=0.95)
 
-    expected = ROOT / 'data/expected' / f'{path.stem}.paths.json'
+    expected = ROOT / 'data/expected' / f'{path.stem}.geom'
     if show_paths and expected.is_file():
-        for number, route in enumerate(read_paths(expected), 1):
+        for number, route in enumerate(read_geom(expected), 1):
             route = np.array(route)
             axes.plot(route[:, 0], route[:, 1], route[:, 2],
                       color='#c0392b', linewidth=1.2,
@@ -131,15 +114,14 @@ def render(path, output, show_paths, source, show):
 
     if show:
         plt.show()
-        return None, None
-    parameters, facts, sources = stamp_data(path, points, faces, show_paths,
-                                            source)
-    image, sidecar = save_stamped(
-        figure, output, parameters=parameters, facts=facts, sources=sources,
+        return None
+    parameters, facts = stamp_data(points, faces, show_paths, source)
+    image = save_stamped(
+        figure, output, parameters=parameters, facts=facts,
         labels=LABELS, script=__file__,
         subject=f'{path.name} — {len(points)} vertices, {len(faces)} triangles')
     plt.close(figure)
-    return image, sidecar
+    return image
 
 
 def main():
@@ -148,6 +130,8 @@ def main():
     parser.add_argument('meshes', nargs='*', metavar='name',
                         help='Mesh stems or paths (default: all with --all)')
     parser.add_argument('--all', action='store_true', help='Render every .off in the input folder')
+    parser.add_argument('--skip', action='append', default=[], metavar='NAME',
+                        help='Skip this mesh name when scanning with --all; repeatable')
     parser.add_argument('--input', type=Path, default=DEFAULT_INPUT)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--source', type=int, default=None,
@@ -159,7 +143,8 @@ def main():
     args = parser.parse_args()
 
     if args.all:
-        paths = sorted(args.input.glob('*.off'))
+        paths = sorted(path for path in args.input.glob('*.off')
+                       if path.name not in set(args.skip))
     else:
         if not args.meshes:
             parser.error('Pass one or more mesh names, or --all')
@@ -174,11 +159,9 @@ def main():
 
     for path in paths:
         output = args.output / f'{path.stem}.png'
-        image, sidecar = render(path, output, not args.no_paths, args.source,
-                                args.show)
+        image = render(path, output, not args.no_paths, args.source, args.show)
         if image is not None:
             print(f'Save at: {image}')
-            print(f'Save at: {sidecar}')
     if not args.show:
         print(f'Rendered {len(paths)} mesh(es) to {args.output}')
 

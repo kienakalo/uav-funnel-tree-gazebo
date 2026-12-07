@@ -19,7 +19,6 @@ Environment:
   FUNNEL_RUN_ID       identifier of this session (optional, recorded)
 """
 import csv
-import hashlib
 import json
 import math
 import os
@@ -109,7 +108,7 @@ class FunnelDroneSystem:
             self.trail_publisher = None
 
         metadata = {
-            'route_sha256': hashlib.sha256(route_path.read_bytes()).hexdigest(),
+            'route': str(route_path),
             'model': MODEL,
             'nominal_duration': self.trajectory.duration + self.start_delay,
             'world': data.get('world'),

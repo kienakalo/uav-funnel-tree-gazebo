@@ -16,7 +16,7 @@ from the GUI as well as from the terminal. The camera pose comes from
 Example:
 
     python3 tools/simulate/gui_config.py \
-      --metadata generated/simulate/city.standardized.triangulation-g1/world_metadata.json \
+      --metadata generated/simulate/city.crop-1/world_metadata.json \
       --output /tmp/gui-home/.gz/sim/10/gui.config
 """
 import argparse

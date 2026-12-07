@@ -1,36 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright (c) 2026, Đỗ Lê Chí Kiên and Nguyễn Trương Đăng Quang
-# Main libraries: NumPy; Python stdlib (argparse, hashlib, json, math, sys,
+# Main libraries: NumPy; Python stdlib (argparse, json, math, sys,
 # pathlib, xml.etree.ElementTree); local modules (glb2off, mesh_glb, mesh_off).
-"""Build the Gazebo world and meshes for one planned Funnel route.
+"""Build the Gazebo world and meshes for one GEOM route.
 
-Input:  generated/routes/<mission>.routes.json   (stage plan)
-        data/processed/meshes/...off         (the surface named in the route)
-        data/processed/scenes/city.standardized.glb   (or --scene)
-Output: generated/simulate/<mission>-<goal>/
+Input:  generated/routes/<mesh>.geom      (stage plan; one path per vertex)
+        data/processed/meshes/city.crop.off   (or --scene)
+Output: generated/simulate/<mesh>-<goal>/
           city.sim.glb               Z-up visual
           city.sim.collision.stl     decimated collision mesh
-          surface.stl                optional visual of the envelope
           funnel_physics.sdf
           flown_route.json           route in the plugin's schema
-          world_metadata.json        hashes and counts of this build
+          world_metadata.json        parameters and counts of this build
 
 The city visual is a Z-up GLB: Gazebo does not rotate glTF from Y-up, so the
-standardized scene (Y-up) cannot be used directly. Collision uses a vertex
-clustered STL so the static mesh stays cheap; --collision full keeps every
-triangle.
+scene is read and re-written in the Z-up frame. The city is **visual only**:
+no collision is attached, so a drone that starts inside a building still flies.
+A decimated collision STL is still written for reference.
 
---goal is fail-closed: a route with several goals needs an explicit id, because
-one Gazebo session flies one route.
-
-Examples:
-  .venv/bin/python tools/simulate/build_world.py --mission city.standardized.triangulation --goal g1
-  .venv/bin/python tools/simulate/build_world.py --mission cliff --list-goals
-  .venv/bin/python tools/simulate/build_world.py --mission city.standardized.triangulation --goal g1 --check
+--goal is the vertex index in the GEOM file; that line is the route. One Gazebo
+session flies one route, so the goal is required.
 """
 import argparse
-import hashlib
 import json
 import math
 import sys
@@ -46,9 +38,9 @@ from mesh_glb import write_glb
 from mesh_off import read_off
 from glb2off import read_glb_scene
 
-DEFAULT_ROUTES = ROOT / 'generated/routes'
+DEFAULT_GEOM = ROOT / 'generated/routes/city.crop.triangulation.geom'
 DEFAULT_OUTPUT = ROOT / 'generated/simulate'
-DEFAULT_SCENE = ROOT / 'data/processed/scenes/city.standardized.glb'
+DEFAULT_SCENE = ROOT / 'data/processed/meshes/city.crop.off'
 SPEED = 5.
 MAX_ACCELERATION = 3.
 START_DELAY = 2.
@@ -61,10 +53,6 @@ def fail(message):
 
 def relative(path):
     return path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-
-
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def triangle_areas(points, faces):
@@ -168,32 +156,23 @@ def simplify(points, tolerance):
     return recurse([tuple(map(float, point)) for point in points])
 
 
-def load_route(path):
-    record = json.loads(Path(path).read_text(encoding='utf-8'))
-    if not isinstance(record, dict) or not record.get('routes'):
-        fail(f'{path}: not a route file; run tools/plan/run_funnel.py')
-    return record
-
-
-def choose_goal(record, goal):
-    routes = {route['id']: route for route in record['routes']}
-    if goal is None:
-        if len(routes) != 1:
-            lines = '\n'.join(f'  {identifier}  vertex {route["vertex"]}  '
-                              f'{route["length"]:.2f} m'
-                              for identifier, route in routes.items())
-            fail(f'this route has {len(routes)} goals; pass --goal\n{lines}')
-        goal = next(iter(routes))
-        print(f'Only one route: using --goal {goal}', flush=True)
-    if goal not in routes:
-        lines = ', '.join(f'{identifier} ({route["length"]:.2f} m)'
-                          for identifier, route in routes.items())
-        fail(f'unknown goal {goal!r}; available: {lines}')
-    route = routes[goal]
-    waypoints = route.get('waypoints') or []
+def load_geom(path, goal):
+    """Return the waypoints of one vertex line in a GEOM path file."""
+    lines = [line for line in Path(path).read_text(encoding='utf-8').splitlines()
+             if line.strip()]
+    if not 0 <= goal < len(lines):
+        fail(f'{path}: goal {goal} outside 0..{len(lines) - 1}')
+    values = lines[goal].replace('[', ' ').replace(']', ' ').split()
+    count = int(values[0])
+    coordinates = [float(value) for value in values[1:]]
+    if len(coordinates) != 3 * count:
+        fail(f'{path}: line {goal} has {len(coordinates)} coordinates, '
+             f'expected {3 * count}')
+    waypoints = [tuple(coordinates[3 * index:3 * index + 3])
+                 for index in range(count)]
     if len(waypoints) < 2:
-        fail(f'goal {goal} has fewer than two waypoints')
-    return goal, route['vertex'], waypoints
+        fail(f'{path}: goal {goal} has fewer than two waypoints')
+    return waypoints
 
 
 def world_name(mission, goal):
@@ -202,9 +181,13 @@ def world_name(mission, goal):
     return f'funnel_sim_{stem}'
 
 
-def build_meshes(scene, surface, out, collision_cell, full_collision,
+def build_meshes(scene, out, collision_cell, full_collision,
                  visual_format, with_surface):
-    vertices, faces = read_glb_scene(scene, 200.)
+    scene = Path(scene)
+    if scene.suffix.lower() == '.off':
+        vertices, faces = read_off(scene)
+    else:
+        vertices, faces = read_glb_scene(scene, 200.)
     # The source scene carries a few zero-area slivers; they cannot be written
     # to STL and carry no collision, so drop them once for both meshes.
     areas = triangle_areas(vertices, faces)
@@ -215,7 +198,7 @@ def build_meshes(scene, surface, out, collision_cell, full_collision,
     visual = out / ('city.sim.glb' if visual_format == 'glb' else 'city.sim.stl')
     if visual_format == 'glb':
         write_glb(visual, [{'name': 'city', 'vertices': vertices, 'faces': faces}],
-                  extras={'frame': 'Z-up, width 200 m', 'source_sha256': sha256(scene),
+                  extras={'frame': 'Z-up, width 200 m',
                           'vertices': int(len(vertices)), 'triangles': int(len(faces)),
                           'policy': 'visual only; collision uses a separate STL'},
                   generator='uav-funnel-tree-gazebo build_world', normals=True)
@@ -234,15 +217,9 @@ def build_meshes(scene, surface, out, collision_cell, full_collision,
     collision = out / 'city.sim.collision.stl'
     write_stl(collision, collision_points, collision_faces)
 
-    surface_stl = None
-    if with_surface:
-        points, surface_faces = read_off(surface)
-        surface_stl = out / 'surface.stl'
-        write_stl(surface_stl, points, surface_faces)
-
     return {'visual': visual, 'visual_triangles': int(visual_triangles),
             'collision': collision, 'collision_stats': collision_stats,
-            'surface_stl': surface_stl,
+            'surface_stl': None,
             'center': (vertices.min(axis=0) + vertices.max(axis=0)) / 2,
             'extent': float((vertices.max(axis=0) - vertices.min(axis=0)).max())}
 
@@ -366,8 +343,6 @@ def build_sdf(out, world, route, meshes, surface_stl):
     city = ET.SubElement(world_element, 'model', name='city')
     ET.SubElement(city, 'static').text = 'true'
     link = ET.SubElement(city, 'link', name='link')
-    collision = ET.SubElement(link, 'collision', name='collision')
-    mesh_element(collision, meshes['collision'].name)
     visual = ET.SubElement(link, 'visual', name='visual')
     mesh_element(visual, meshes['visual'].name)
     material = ET.SubElement(visual, 'material')
@@ -485,11 +460,10 @@ def check_world(out, route_record, meshes):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--mission', help='Route stem, e.g. city.standardized.triangulation')
-    parser.add_argument('--route', type=Path, help='Route JSON path (overrides --mission)')
-    parser.add_argument('--goal', help='Goal id inside the route file')
-    parser.add_argument('--list-goals', action='store_true',
-                        help='Print the goals of the route and exit')
+    parser.add_argument('--geom', type=Path, default=DEFAULT_GEOM,
+                        help=f'GEOM path file (default: {DEFAULT_GEOM.relative_to(ROOT)})')
+    parser.add_argument('--goal', type=int, required=True,
+                        help='Goal vertex: the line index in the GEOM file')
     parser.add_argument('--scene', type=Path, default=DEFAULT_SCENE)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--collision-grid', type=float, default=1.0, metavar='M',
@@ -499,8 +473,6 @@ def main():
     parser.add_argument('--simplify', type=float, default=0.1, metavar='M',
                         help='Douglas-Peucker tolerance for the route in metres '
                              '(default: 0.1; 0 disables)')
-    parser.add_argument('--surface', action='store_true',
-                        help='Also write surface.stl as a visual of the envelope')
     parser.add_argument('--speed', type=float, default=SPEED, metavar='M/S',
                         help=f'Cruise speed of the reference, in m/s '
                              f'(default: {SPEED:g})')
@@ -519,23 +491,12 @@ def main():
                         help='Validate an existing build instead of writing one')
     args = parser.parse_args()
 
-    if args.route is not None:
-        route_path = args.route.resolve()
-    elif args.mission:
-        route_path = (DEFAULT_ROUTES / f'{args.mission}.routes.json').resolve()
-    else:
-        parser.error('pass --mission or --route')
-    if not route_path.is_file():
-        fail(f'missing route {route_path}; run "python3 main.py plan" first')
-    record = load_route(route_path)
-
-    if args.list_goals:
-        print(f'{relative(route_path)} — {len(record["routes"])} goal(s):')
-        for route in record['routes']:
-            print(f'  {route["id"]:4s} vertex {route["vertex"]:>6}  {route["length"]:.2f} m')
-        return
-
-    goal, goal_vertex, waypoints = choose_goal(record, args.goal)
+    geom_path = args.geom.resolve()
+    if not geom_path.is_file():
+        fail(f'missing GEOM {geom_path}; run "python3 main.py plan" first')
+    waypoints = load_geom(geom_path, args.goal)
+    goal = str(args.goal)
+    goal_vertex = args.goal
     original_waypoints = len(waypoints)
     if args.simplify < 0 or not math.isfinite(args.simplify):
         parser.error('--simplify must be zero or positive and finite')
@@ -548,19 +509,10 @@ def main():
     if not (args.start_delay >= 0 and math.isfinite(args.start_delay)):
         parser.error('--start-delay must be zero or positive and finite')
     waypoints = simplify(waypoints, args.simplify)
-    mission = Path(record['mission']).name
-    # The mission file is <stem>.mission.json; the world is named after the stem.
-    for suffix in ('.mission.json', '.json'):
-        if mission.endswith(suffix):
-            mission = mission[:-len(suffix)]
-            break
+    mission = geom_path.stem
     out = args.output / f'{mission}-{goal}'
+    record = {'mission': mission}
 
-    surface = (ROOT / record['mesh']).resolve()
-    if not surface.is_file():
-        fail(f'missing surface {relative(surface)}')
-    if sha256(surface) != record['mesh_sha256']:
-        fail(f'{relative(surface)} changed since the route was planned')
     if not args.scene.is_file():
         fail(f'missing scene {args.scene}')
 
@@ -578,25 +530,21 @@ def main():
         parser.error('--collision-grid must be positive and finite')
     out.mkdir(parents=True, exist_ok=True)
     world = world_name(mission, goal)
-    meshes = build_meshes(args.scene, surface, out, args.collision_grid,
-                          args.collision == 'full', args.visual, args.surface)
+    meshes = build_meshes(args.scene, out, args.collision_grid,
+                          args.collision == 'full', args.visual, False)
     payload = build_route(record, goal, goal_vertex, waypoints, world,
                           args.speed, args.max_accel, args.dwell,
                           args.start_delay)
     (out / 'flown_route.json').write_text(json.dumps(payload, indent=2) + '\n',
                                           encoding='utf-8')
-    sdf = build_sdf(out, world, payload, meshes, meshes['surface_stl'])
+    sdf = build_sdf(out, world, payload, meshes, None)
 
     metadata = {
-        'mission': record['mission'],
+        'mission': mission,
         'goal': goal,
         'goal_vertex': goal_vertex,
-        'route_file': str(relative(route_path)),
-        'route_sha256': sha256(route_path),
-        'surface': str(relative(surface)),
-        'surface_sha256': record['mesh_sha256'],
+        'geom': str(relative(geom_path)),
         'scene': str(relative(args.scene)),
-        'scene_sha256': sha256(args.scene),
         'world': world,
         'visual_format': args.visual,
         'visual_normals': args.visual == 'glb',

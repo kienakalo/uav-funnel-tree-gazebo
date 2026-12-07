@@ -1,30 +1,29 @@
+#!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright (c) 2026, Đỗ Lê Chí Kiên and Nguyễn Trương Đăng Quang
-# Main libraries: NumPy, Shapely; Python stdlib (argparse, heapq, json, math,
-# sys, pathlib); local modules (glb2off, mesh_off).
-"""Triangulate a navigation surface over the standardized city scene.
+# Main libraries: NumPy, Shapely; Python stdlib (argparse, heapq, math, sys,
+# pathlib); local modules (mesh_off).
+"""Triangulate a navigation surface over the cropped city mesh.
 
-Input:  data/processed/scenes/city.standardized.glb
-Output: data/processed/meshes/city.standardized.triangulation.off
+Input:  data/processed/meshes/city.crop.off
+Output: data/processed/meshes/city.crop.triangulation.off
 
 The surface is the same conservative clearance envelope used by the delivery
-experiment: whole cells over the city, raised by the vertical clearance and
-spread into ramps. It only spans the corridor around START and GOAL, so those
-two points are arguments; the defaults are the delivery mission endpoints.
-Coordinates are in the normalized Z-up frame. This is a safety
-envelope above the city, not the bare terrain or rooftops.
+experiment: whole cells over the crop, raised by the vertical clearance and
+spread into ramps. It spans the crop and a margin around it, so the envelope
+starts and ends at clearance height instead of a cliff. Coordinates are in the
+normalized Z-up frame, the same one the crop is written in.
 
-The city triangles are read from the standardized scene, so the step needs no
-intermediate STL. The scene is re-read with the same reader the visualization
-uses, which bakes the node transforms, switches to Z-up and normalizes the
-width to 200 m.
+The funnel algorithm runs on this surface, not on the raw crop: the grid is a
+closed manifold height field, while the cropped scene is an open triangle soup
+with hundreds of boundary fans.
 
-Parameters are printed to the console and written to a sidecar next to the
-surface (<name>.params.json) with the hashes of the scene, the script and the
-output, so a surface can be traced back to the run that produced it.
+Start and goal default to two opposite corners of the crop and are placed on
+the surface, which is what the drone flies on. Pass ``--start``/``--goal`` to
+choose a different pair; the Z value is ignored unless ``--off-surface`` is
+given.
 """
 import argparse
-import hashlib
 import heapq
 import json
 import math
@@ -38,20 +37,15 @@ from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'lib'))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from glb2off import read_glb_scene
-from mesh_off import inspect_mesh, write_off
+from mesh_off import inspect_mesh, read_off, write_off
 
-DEFAULT_SCENE = ROOT / 'data/processed/scenes/city.standardized.glb'
-DEFAULT_OUTPUT = ROOT / 'data/processed/meshes/city.standardized.triangulation.off'
-# Delivery mission endpoints. The envelope only exists between them, so pass
-# --start/--goal to build a surface for a different mission.
-DEFAULT_START = (-38.7521239854311, 22.103391740920674, 7.205632472302205)
-DEFAULT_GOAL = (74.73658745332892, -55.35715733632823, 7.205632472302205)
-
+DEFAULT_INPUT = ROOT / 'data/processed/meshes/city.crop.off'
+DEFAULT_OUTPUT = ROOT / 'data/processed/meshes/city.crop.triangulation.off'
 CLEARANCE = 1.5
 HALF_WIDTH = 1.6
 MAX_AXIS_SLOPE = .5
+DEFAULT_CELL = 2.
+DEFAULT_MARGIN = 16.
 
 
 def relative(path):
@@ -59,13 +53,10 @@ def relative(path):
     return path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
 
 
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def build_surface(triangles, start, goal, step, coverage='city',
                   clearance=CLEARANCE, half_width=HALF_WIDTH,
-                  max_slope=MAX_AXIS_SLOPE):
+                  max_slope=MAX_AXIS_SLOPE, margin=DEFAULT_MARGIN,
+                  on_surface=True):
     """Every whole mesh cell clears all inflated city-triangle AABBs below it."""
     low, high = triangles.min(axis=1), triangles.max(axis=1)
     spatial = STRtree(polygons(triangles[:, :, :2]))
@@ -74,8 +65,8 @@ def build_surface(triangles, start, goal, step, coverage='city',
         extent = np.vstack((low[:, :2], high[:, :2], xy))
     else:
         extent = xy
-    minimum = np.floor((extent.min(axis=0) - 16.) / step) * step
-    maximum = np.ceil((extent.max(axis=0) + 16.) / step) * step
+    minimum = np.floor((extent.min(axis=0) - margin) / step) * step
+    maximum = np.ceil((extent.max(axis=0) + margin) / step) * step
     xs = np.unique(np.r_[np.arange(minimum[0], maximum[0] + step / 2, step), xy[:, 0]])
     ys = np.unique(np.r_[np.arange(minimum[1], maximum[1] + step / 2, step), xy[:, 1]])
     required = np.empty((len(xs) - 1, len(ys) - 1))
@@ -126,12 +117,15 @@ def build_surface(triangles, start, goal, step, coverage='city',
             raise ValueError(f'Invalid surface topology: {key}')
     source = int(np.linalg.norm(points[:, :2] - xy[0], axis=1).argmin())
     target = int(np.linalg.norm(points[:, :2] - xy[1], axis=1).argmin())
-    # Entry and delivery descent must also have clear vertical columns.
+    # Entry and delivery descent must also have clear vertical columns. On the
+    # surface the column is a single point, so only the cell's own roof counts.
     for location, surface_index in ((start, source), (goal, target)):
         x, y, bottom = location
         ids = spatial.query(box(x - half_width, y - half_width,
                                 x + half_width, y + half_width))
         top = points[surface_index, 2]
+        if on_surface:
+            bottom = top
         overlap = ((high[ids, 2] >= min(bottom, top) - .2) &
                    (low[ids, 2] <= max(bottom, top) + .2))
         if overlap.any():
@@ -140,16 +134,30 @@ def build_surface(triangles, start, goal, step, coverage='city',
     return points, faces, source, target, stats
 
 
+def default_endpoints(points, margin):
+    """Two opposite corners of the crop, at clearance height."""
+    low = points.min(axis=0)
+    high = points.max(axis=0)
+    return (np.array([low[0], low[1], 0.]),
+            np.array([high[0], high[1], 0.]))
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--scene', type=Path, default=DEFAULT_SCENE)
-    parser.add_argument('--start', nargs=3, type=float, default=DEFAULT_START,
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('mesh', nargs='?', type=Path, default=DEFAULT_INPUT,
+                        help='Cropped OFF mesh (default: city.crop.off)')
+    parser.add_argument('--start', nargs=3, type=float, default=None,
                         metavar=('X', 'Y', 'Z'),
-                        help='Envelope start point (default: delivery mission start)')
-    parser.add_argument('--goal', nargs=3, type=float, default=DEFAULT_GOAL,
+                        help='Envelope start point (default: crop corner)')
+    parser.add_argument('--goal', nargs=3, type=float, default=None,
                         metavar=('X', 'Y', 'Z'),
-                        help='Envelope goal point (default: delivery mission goal)')
-    parser.add_argument('--cell', type=float, default=5.)
+                        help='Envelope goal point (default: opposite corner)')
+    parser.add_argument('--cell', type=float, default=DEFAULT_CELL,
+                        help=f'Grid cell in metres (default: {DEFAULT_CELL:g})')
+    parser.add_argument('--margin', type=float, default=DEFAULT_MARGIN,
+                        help=f'Room around the crop for the ramps '
+                             f'(default: {DEFAULT_MARGIN:g})')
     parser.add_argument('--clearance', type=float, default=CLEARANCE,
                         help=f'Vertical clearance above the city in metres '
                              f'(default: {CLEARANCE})')
@@ -160,52 +168,49 @@ def main():
                         help=f'Largest height change per metre while spreading '
                              f'the envelope (default: {MAX_AXIS_SLOPE})')
     parser.add_argument('--coverage', choices=('city', 'mission'), default='city')
+    parser.add_argument('--off-surface', action='store_true',
+                        help='Keep the Z of --start/--goal instead of the surface')
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--force', action='store_true',
                         help='Overwrite an existing surface')
     args = parser.parse_args()
-    if not args.scene.is_file():
-        parser.error(f'Missing standardized scene: {args.scene}. Run tools/data/standardize.py first.')
+    if not args.mesh.is_file():
+        parser.error(f'Missing cropped mesh: {args.mesh}. Run tools/data/crop_mesh.py first.')
     if args.output.exists() and not args.force:
         parser.error(f'{args.output} already exists; pass --force to overwrite')
 
-    vertices, faces = read_glb_scene(args.scene, 200.)
-    start = np.array(args.start)
-    goal = np.array(args.goal)
-    points, surface_faces, source, target, stats = build_surface(
-        vertices[faces], start, goal, args.cell, args.coverage,
-        args.clearance, args.half_width, args.max_slope)
+    points, faces = read_off(args.mesh)
+    points = np.asarray(points, dtype=float)
+    faces = np.asarray(faces, dtype=int)
+    start, goal = default_endpoints(points, args.margin)
+    if args.start is not None:
+        start = np.array(args.start)
+    if args.goal is not None:
+        goal = np.array(args.goal)
+    surface, surface_faces, source, target, stats = build_surface(
+        points[faces], start, goal, args.cell, args.coverage,
+        args.clearance, args.half_width, args.max_slope, args.margin,
+        on_surface=not args.off_surface)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    write_off(args.output, points, surface_faces)
+    write_off(args.output, surface, surface_faces)
     parameters = {
-        'cell': args.cell, 'coverage': args.coverage,
+        'cell': args.cell, 'margin': args.margin, 'coverage': args.coverage,
         'vertical_clearance': args.clearance,
         'horizontal_half_width': args.half_width,
         'max_axis_slope': args.max_slope,
     }
-    print('Parameters:', json.dumps(parameters))
     result = {
-        'vertices': int(len(points)), 'triangles': int(len(surface_faces)),
+        'vertices': int(len(surface)), 'triangles': int(len(surface_faces)),
         'edges': int(stats['edges']), 'surface_source': int(source),
         'surface_target': int(target),
         'nonmanifold_edges': int(stats['nonmanifold_edges']),
     }
+    print('Parameters:', json.dumps(parameters))
     print('Result:', json.dumps(result))
+    print(f'Start: {np.round(start, 3).tolist()} -> vertex {source}')
+    print(f'Goal:  {np.round(goal, 3).tolist()} -> vertex {target}')
     print(f'Save at: {relative(args.output)}')
-
-    sidecar = args.output.with_suffix('.params.json')
-    sidecar.write_text(json.dumps({
-        'output': str(relative(args.output)),
-        'output_sha256': sha256(args.output),
-        'script': str(relative(Path(__file__))),
-        'script_sha256': sha256(Path(__file__)),
-        'scene': str(relative(args.scene)),
-        'scene_sha256': sha256(args.scene),
-        'parameters': parameters,
-        'result': result,
-    }, indent=2) + '\n', encoding='utf-8')
-    print(f'Save at: {relative(sidecar)}')
 
 
 if __name__ == '__main__':

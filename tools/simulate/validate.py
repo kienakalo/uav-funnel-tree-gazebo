@@ -17,12 +17,11 @@ exit code is non-zero only for an invalid run, so a stage stops on a broken
 flight and not on a corner the vehicle lagged behind by a few centimetres.
 
 Examples:
-  .venv/bin/python tools/simulate/validate.py --mission city.standardized.triangulation --goal g1
+  .venv/bin/python tools/simulate/validate.py --mission city.crop --goal 0
   .venv/bin/python tools/simulate/validate.py --run generated/simulate/cliff-v3 --max-error 0.5
 """
 import argparse
 import csv
-import hashlib
 import json
 import math
 import sys
@@ -79,14 +78,7 @@ def stamp_data(metadata, result, limit):
         'valid': result.get('valid'),
         'final_error': f'{result["final_error"]:.3f} m',
     }
-    sources = {
-        'scene_sha256': metadata.get('scene_sha256'),
-        'surface_sha256': metadata.get('surface_sha256'),
-        'route_sha256': (metadata.get('route_sha256')
-                         or result.get('route_sha256')),
-        'telemetry_sha256': result.get('telemetry_sha256'),
-    }
-    return parameters, facts, sources
+    return parameters, facts
 
 
 def fail(message):
@@ -185,12 +177,12 @@ def render(rows, folder, title, limit, metadata, result):
 
     figure.tight_layout()
     output = folder / 'tracking.png'
-    parameters, facts, sources = stamp_data(metadata, result, limit)
-    image, sidecar = save_stamped(
-        figure, output, parameters=parameters, facts=facts, sources=sources,
+    parameters, facts = stamp_data(metadata, result, limit)
+    image = save_stamped(
+        figure, output, parameters=parameters, facts=facts,
         labels=LABELS, script=__file__, subject=title)
     plt.close(figure)
-    return image, sidecar
+    return image
 
 
 def main():
@@ -199,8 +191,8 @@ def main():
     parser.add_argument('--run', type=Path,
                         help='Run folder (default: generated/simulate/<mission>-<goal>)')
     parser.add_argument('--root', type=Path, default=DEFAULT_ROOT)
-    parser.add_argument('--mission', default='city.standardized.triangulation')
-    parser.add_argument('--goal', default='g1')
+    parser.add_argument('--mission', default='city.crop.triangulation')
+    parser.add_argument('--goal', default='173')
     parser.add_argument('--max-error', type=float, default=1.0, metavar='M',
                         help='Quality target: largest position error worth '
                              'reporting as on-route (default: 1.0). Missing it '
@@ -242,11 +234,9 @@ def main():
         'mission': metadata.get('mission'),
         'goal': metadata.get('goal'),
         'world': metadata.get('world'),
-        'route_sha256': metadata.get('route_sha256'),
         'run_id': metadata.get('run_id'),
         'nominal_duration': metadata.get('nominal_duration'),
         'telemetry': str(relative(telemetry)),
-        'telemetry_sha256': hashlib.sha256(telemetry.read_bytes()).hexdigest(),
         'arrival_tolerance': args.arrival_tolerance,
         'valid': valid,
         'passed': valid and result['max_error'] <= args.max_error,
@@ -257,10 +247,9 @@ def main():
     title = (f'{args.mission}-{args.goal}: {result["rows"]} rows, '
              f'max error {result["max_error"]:.2f} m')
     if not args.no_png:
-        image, sidecar = render(rows, folder, title, args.max_error,
-                                stamp_metadata, result)
+        image = render(rows, folder, title, args.max_error,
+                       stamp_metadata, result)
         print(f'Save at: {image}')
-        print(f'Save at: {sidecar}')
     print(f'Rows {result["rows"]}, duration {result["duration"]:.1f} s, '
           f'max error {result["max_error"]:.3f} m, mean {result["mean_error"]:.3f} m')
     print(f'Max speed {result["max_speed"]:.2f} m/s, '

@@ -5,14 +5,14 @@
 # local modules (mesh_off).
 """Convert a city GLB into a triangle OFF mesh.
 
-Input:  data/processed/scenes/city.standardized.glb
-Output: data/processed/meshes/city.standardized.glb2off.off
+Input:  data/raw/scenes/city.glb
+Output: data/processed/meshes/city.glb2off.off
 
 The reader bakes the nested node transforms, converts the glTF Y-up frame to
-Z-up and normalizes the width to 200 m, so the OFF shares the coordinate
-frame of city.standardized.triangulation.off. Materials and textures are
-dropped. Vertices stay as stored per primitive; nothing is welded, so seams
-between glTF primitives remain.
+Z-up and normalizes the width to 200 m. Materials and textures are dropped.
+Pass --repair to run pymeshfix on the triangle soup. It is opt-in because an
+open scene soup can collapse to a much smaller closed mesh; test it before
+trusting the result.
 
 Examples:
   .venv/bin/python tools/data/glb2off.py
@@ -28,10 +28,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'lib'))
-from figstamp import relative, sha256
 from mesh_off import write_off
 
-DEFAULT_INPUT = ROOT / 'data/processed/scenes/city.standardized.glb'
+DEFAULT_INPUT = ROOT / 'data/raw/scenes/city.glb'
 DEFAULT_OUTPUT = ROOT / 'data/processed/meshes'
 JSON_CHUNK = 0x4e4f534a
 BIN_CHUNK = 0x004e4942
@@ -155,6 +154,19 @@ def read_glb_scene(filename, width):
     return (vertices - origin) * scale, faces
 
 
+def repair_mesh(vertices, faces, join=True, largest=False):
+    """Repair the triangle soup with pymeshfix, keeping the same frame."""
+    from pymeshfix import clean_from_arrays
+    repaired_vertices, repaired_faces = clean_from_arrays(
+        np.asarray(vertices, dtype=np.float64),
+        np.asarray(faces, dtype=np.int32),
+        verbose=False,
+        joincomp=bool(join),
+        remove_smallest_components=bool(largest),
+    )
+    return np.asarray(repaired_vertices, dtype=np.float64), np.asarray(repaired_faces, dtype=np.int64)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -165,6 +177,13 @@ def main():
                              f'{DEFAULT_OUTPUT.relative_to(ROOT)}/<stem>.glb2off.off)')
     parser.add_argument('--width', type=float, default=200.,
                         help='Normalized width in metres (default: 200)')
+    parser.add_argument('--repair', action='store_true',
+                        help='Run pymeshfix after conversion (experimental: it '
+                             'can collapse an open triangle soup)')
+    parser.add_argument('--no-join', action='store_true',
+                        help='Do not join nearby open components (default: join)')
+    parser.add_argument('--largest', action='store_true',
+                        help='Keep only the largest connected component')
     parser.add_argument('--force', action='store_true',
                         help='Overwrite an existing OFF file')
     args = parser.parse_args()
@@ -179,6 +198,14 @@ def main():
         parser.error(f'{output} exists; pass --force to overwrite')
 
     vertices, faces = read_glb_scene(scene, args.width)
+    if args.repair:
+        before = (len(vertices), len(faces))
+        print(f'Repair: pymeshfix join={not args.no_join} largest={args.largest}',
+              flush=True)
+        vertices, faces = repair_mesh(vertices, faces, join=not args.no_join,
+                                      largest=args.largest)
+        print(f'Repair: {before[0]} vertices / {before[1]} triangles -> '
+              f'{len(vertices)} / {len(faces)}', flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     edges = write_off(output, vertices, faces)
 
@@ -193,24 +220,13 @@ def main():
         'edges': int(edges),
         'bytes': output.stat().st_size,
     }
-    sidecar = output.with_suffix('.params.json')
-    sidecar.write_text(json.dumps({
-        'output': str(relative(output)),
-        'output_sha256': sha256(output),
-        'scene': str(relative(scene)),
-        'scene_sha256': sha256(scene),
-        'parameters': {'width': args.width},
-        'result': result,
-        'script': str(relative(Path(__file__))),
-        'script_sha256': sha256(Path(__file__)),
-    }, indent=2) + '\n', encoding='utf-8')
     print(f'Input:  {scene} — {len(vertices)} vertices, {len(faces)} triangles')
     print(f'Bounds: x [{low[0]:.2f}, {high[0]:.2f}] '
           f'y [{low[1]:.2f}, {high[1]:.2f}] z [{low[2]:.2f}, {high[2]:.2f}]')
+    print(f'Result: {json.dumps(result)}')
     print(f'Output: {output} — {edges} edges, '
           f'{output.stat().st_size / 1e6:.1f} MB')
     print(f'Save at: {output}')
-    print(f'Save at: {sidecar}')
 
 
 if __name__ == '__main__':

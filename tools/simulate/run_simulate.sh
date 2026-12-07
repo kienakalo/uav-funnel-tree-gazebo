@@ -56,8 +56,8 @@ EOF
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-mission=city.standardized.triangulation
-goal=g1
+mission=city.crop.triangulation
+goal=173
 headless=false
 software=false
 show_surface=false
@@ -541,8 +541,7 @@ if [[ "$check_only" == true ]]; then
 fi
 
 if [[ "$no_build" != true ]]; then
-  build_options=(--mission "$mission" --goal "$goal")
-  if [[ "$show_surface" == true ]]; then build_options+=(--surface); fi
+  build_options=(--geom "$PWD/generated/routes/${mission}.geom" --goal "$goal")
   "$planner" tools/simulate/build_world.py "${build_options[@]}"
 fi
 check_environment

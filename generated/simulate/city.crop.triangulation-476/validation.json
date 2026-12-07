@@ -1,0 +1,20 @@
+{
+  "rows": 114,
+  "completed": true,
+  "duration": 11.401,
+  "max_error": 0.2489,
+  "mean_error": 0.0315,
+  "final_error": 0.0001,
+  "max_speed": 5.0718,
+  "max_acceleration": 6.7643,
+  "max_error_limit": 1.0,
+  "mission": "city.crop.triangulation",
+  "goal": "476",
+  "world": "funnel_sim_city_crop_triangulation_476",
+  "run_id": "20261207_193159-168688",
+  "nominal_duration": 8.163644939087876,
+  "telemetry": "generated/simulate/city.crop.triangulation-476/physics_telemetry.csv",
+  "arrival_tolerance": 0.5,
+  "valid": true,
+  "passed": true
+}
