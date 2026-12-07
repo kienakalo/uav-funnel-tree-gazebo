@@ -9,8 +9,8 @@ Cài đặt Python của **Funnel Tree** trên mặt tam giác, port từ
 | Stage | Việc | Thời gian tham khảo |
 | --- | --- | --- |
 | `data` | Copy fixture; `city.glb` → OFF; crop một ô nhỏ; dựng envelope; vẽ ảnh | ~40 s |
-| `plan` | Funnel Tree trên các mesh OFF, ghi `<mesh>.geom` | fixture <1 s; envelope ~11 s |
-| `simulate` | Dựng world Gazebo cho một dòng GEOM, bay, chấm điểm | ~20 s mỗi goal |
+| `plan` | Funnel Tree trên các mesh OFF, ghi `<mesh>.geom` | fixture <1 s; envelope ~5 phút |
+| `simulate` | Dựng world Gazebo cho một dòng GEOM, bay, chấm điểm | ~25 s mỗi goal |
 
 ```bash
 python3 main.py data       # dữ liệu
@@ -26,12 +26,12 @@ python3 main.py flow       # in lệnh, không chạy
 
 1. `copy_meshes.py` — 5 fixture OFF.
 2. `glb2off.py` — `data/raw/scenes/city.glb` → `data/processed/meshes/city.glb2off.off`.
-3. `crop_mesh.py` — cắt một ô vuông nhỏ (mặc định **15 m × 15 m** quanh `(0, 0)`),
+3. `crop_mesh.py` — cắt một ô vuông nhỏ (mặc định **20 m × 20 m** quanh `(0, 0)`),
    bỏ tam giác suy biến, hàn đỉnh trùng, bỏ cạnh phi đa tạp → `city.crop.off`
-   (3308 đỉnh / 4678 mặt).
+   (6944 đỉnh / 9356 mặt).
 4. `triangulation.py` — dựng envelope an toàn trên chính ô crop (nóc nhà +
-   clearance, lan dốc ra 16 m quanh crop) → `city.crop.triangulation.off`
-   (961 đỉnh / 1800 mặt). Đây là mặt thuật toán chạy trên đó; bản crop thô chỉ
+   clearance, lan dốc 6 m quanh crop) → `city.crop.triangulation.off`
+   (4489 đỉnh / 8712 mặt). Đây là mặt thuật toán chạy trên đó; bản crop thô chỉ
    là địa hình đầu vào.
 5. `data_viz.py` — ảnh xem.
 
@@ -40,7 +40,7 @@ Không có bước voxel và không có mission json. Đổi vùng crop:
 ```bash
 python3 main.py data --crop-center 20 -10 --crop-size 20 20
 python3 main.py data --crop-bounds -30 30 -30 30
-python3 main.py data --cell 0.5      # envelope mịn hơn, plan lâu hơn
+python3 main.py data --cell 0.25     # mịn hơn nữa, plan rất lâu
 ```
 
 ## 3. Plan
@@ -49,16 +49,16 @@ python3 main.py data --cell 0.5      # envelope mịn hơn, plan lâu hơn
 
 - fixture: `--source 0`;
 - `city.crop.triangulation.off`: source/target là hai góc đối diện của crop, do
-  `main.py` đọc lại từ mesh (không có file sidecar): **source 224**, **goal 736**.
+  `main.py` đọc lại từ mesh (không có file sidecar): **source 884**, **goal 3604**.
 
 ```bash
 python3 main.py plan
 python3 main.py plan --source 0 --seconds 1800
 ```
 
-Envelope 1 m có **961 đỉnh / 1800 mặt**. Plan giải 91 lượt lan phễu, tới được
-cả 961 đỉnh, mất khoảng **14 s**. Từ nguồn 224 tới đích 736: đường thẳng
-**21,97 m**, đường đi **22,59 m**.
+Envelope 0,5 m có **4489 đỉnh / 8712 mặt**. Plan giải 205 lượt lan phễu, tới được
+cả 4489 đỉnh, mất khoảng **5 phút**. Từ nguồn 884 tới đích 3604: đường thẳng
+**28,59 m**, đường đi **30,21 m**.
 
 ## 4. Simulate
 
@@ -66,15 +66,15 @@ cả 961 đỉnh, mất khoảng **14 s**. Từ nguồn 224 tới đích 736: đ
 world từ chính envelope đó:
 
 ```bash
-python3 main.py simulate --goal 736 --headless
+python3 main.py simulate --goal 3604 --headless
 ```
 
 - `--goal` là chỉ số đỉnh = chỉ số dòng trong GEOM; mặc định là đích của envelope
-  (**736**).
-- `build_world.py` rút tuyến 63 điểm còn 5 waypoint (22,59 m), dựng world; 
+  (**3604**).
+- `build_world.py` rút tuyến 157 điểm còn 11 waypoint (30,21 m), dựng world; 
   `run_simulate.sh` bay; `validate.py` chấm telemetry.
-- Lần chạy mẫu: 114 dòng telemetry, 11,4 s bay, sai số lớn nhất **0,380 m**,
-  trung bình **0,058 m**, `valid: true`.
+- Lần chạy mẫu: 129 dòng telemetry, 12,9 s bay, sai số lớn nhất **0,900 m**,
+  trung bình **0,190 m**, `valid: true`.
 
 Folder: `generated/simulate/<geom-stem>-<goal>/`.
 
@@ -169,7 +169,7 @@ Pillow; xem `requirements.txt`. Simulate cần Gazebo hoặc Docker.
 - Bản C dựng một cây phụ cho mỗi đỉnh lõm, nên Python chậm hơn A* cũ; đây là
   lựa chọn có chủ ý để theo đúng C.
 - Clipping là phần thêm của Python, không có trong C.
-- Thành phố chỉ còn ô crop 15 m; `city.glb` giữ để sinh lại crop, nhưng thuật
+- Thành phố chỉ còn ô crop 20 m; `city.glb` giữ để sinh lại crop, nhưng thuật
   toán không đọc bản đầy đủ. Envelope là lưới kín nên không còn đỉnh không tới.
 
 ## 11. Giấy phép

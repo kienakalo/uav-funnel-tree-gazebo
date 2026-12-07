@@ -44,7 +44,7 @@ DEFAULT_OUTPUT = ROOT / 'data/processed/meshes/city.crop.triangulation.off'
 CLEARANCE = 1.5
 HALF_WIDTH = 1.6
 MAX_AXIS_SLOPE = .5
-DEFAULT_CELL = 1.
+DEFAULT_CELL = .5
 DEFAULT_MARGIN = 6.
 
 

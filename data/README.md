@@ -35,7 +35,7 @@ dạng với `generated/routes/*.geom`. Pipeline không đọc các file này.
 `main.py data` chạy:
 
 1. `glb2off.py`: `raw/scenes/city.glb` → `processed/meshes/city.glb2off.off`.
-2. `crop_mesh.py`: cắt một ô nhỏ (mặc định 15 m × 15 m) → `city.crop.off`.
+2. `crop_mesh.py`: cắt một ô nhỏ (mặc định 20 m × 20 m) → `city.crop.off`.
 3. `triangulation.py`: dựng envelope trên ô crop (ô 1 m) → `city.crop.triangulation.off`.
 
 Không còn bước voxel hay mission. Thuật toán chạy trên envelope; `city.glb` giữ

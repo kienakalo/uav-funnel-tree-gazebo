@@ -1,16 +1,16 @@
 {
   "mission": "city.crop.triangulation",
-  "goal": "736",
-  "goal_vertex": 736,
+  "goal": "3604",
+  "goal_vertex": 3604,
   "geom": "generated/routes/city.crop.triangulation.geom",
   "scene": "data/processed/meshes/city.crop.triangulation.off",
-  "world": "funnel_sim_city_crop_triangulation_736",
+  "world": "funnel_sim_city_crop_triangulation_3604",
   "visual_format": "glb",
   "visual_normals": true,
   "camera_pose": [
-    -44.953,
-    -45.041,
-    30.214,
+    -44.891,
+    -45.005,
+    30.103,
     0.0,
     19.471,
     45.0
@@ -18,14 +18,14 @@
   "lighting": "directional sun with shadows; visual-only ground plane",
   "collision_mode": "decimated",
   "collision_stats": {
-    "faces_before": 1800,
-    "faces_after": 1591,
-    "vertices_before": 961,
-    "vertices_after": 853,
+    "faces_before": 8712,
+    "faces_after": 2641,
+    "vertices_before": 4489,
+    "vertices_after": 1391,
     "cell": 1.0
   },
-  "waypoints": 5,
-  "waypoints_before_simplify": 63,
+  "waypoints": 11,
+  "waypoints_before_simplify": 157,
   "simplify_tolerance": 0.1,
   "flight": {
     "speed": 5.0,
@@ -33,7 +33,7 @@
     "dwell": 0.0,
     "start_delay": 2.0
   },
-  "waypoint_length": 22.585888,
+  "waypoint_length": 30.207315,
   "model": "1 kg point mass with force feedback; box body collision; decorative rotors",
   "frame": "Z-up, width 200 m"
 }

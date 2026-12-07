@@ -3,7 +3,7 @@
 # Copyright (c) 2026, Đỗ Lê Chí Kiên and Nguyễn Trương Đăng Quang
 """Three stages: data, plan and simulate.
 
-  python3 main.py data      # city.glb -> OFF, crop 15x15, envelope, previews
+  python3 main.py data      # city.glb -> OFF, crop 20x20, envelope, previews
   python3 main.py plan      # Funnel Tree on OFF meshes -> .geom paths
   python3 main.py simulate  # build a Gazebo world for one GEOM line, fly, score
   python3 main.py           # data, plan, simulate
@@ -51,7 +51,7 @@ STAGES = {
 DEFAULT_STAGES = ['data', 'plan', 'simulate']
 
 DESCRIPTIONS = {
-    'data': 'city.glb -> OFF, crop 15x15, triangle envelope, previews',
+    'data': 'city.glb -> OFF, crop 20x20, triangle envelope, previews',
     'plan': 'Funnel Tree on the fixtures and on the envelope -> GEOM files',
     'simulate': 'one Gazebo world, the flight and its validation',
 }
@@ -175,13 +175,13 @@ def main():
     parser.add_argument('--quiet', action='store_true', help='Hide tool output')
     parser.add_argument('--crop-center', nargs=2, type=float, default=(0., 0.),
                         metavar=('X', 'Y'), help='Crop centre (default: 0 0)')
-    parser.add_argument('--crop-size', nargs=2, type=float, default=(15., 15.),
-                        metavar=('W', 'H'), help='Crop size (default: 15 15)')
+    parser.add_argument('--crop-size', nargs=2, type=float, default=(20., 20.),
+                        metavar=('W', 'H'), help='Crop size (default: 20 20)')
     parser.add_argument('--crop-bounds', nargs=4, type=float,
                         metavar=('XMIN', 'XMAX', 'YMIN', 'YMAX'),
                         help='Crop window; overrides --crop-center/--crop-size')
-    parser.add_argument('--cell', type=float, default=1.,
-                        help='Data: envelope grid cell in metres (default: 1)')
+    parser.add_argument('--cell', type=float, default=.5,
+                        help='Data: envelope grid cell in metres (default: 0.5)')
     parser.add_argument('--source', type=int, default=0,
                         help='Plan: source vertex for the fixtures (default: 0)')
     parser.add_argument('--seconds', type=float, default=1800.,
