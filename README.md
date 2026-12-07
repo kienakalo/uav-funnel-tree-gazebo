@@ -9,7 +9,7 @@ Cài đặt Python của **Funnel Tree** trên mặt tam giác, port từ
 | Stage | Việc | Thời gian tham khảo |
 | --- | --- | --- |
 | `data` | Copy fixture; `city.glb` → OFF; crop một ô nhỏ; dựng envelope; vẽ ảnh | ~40 s |
-| `plan` | Funnel Tree trên các mesh OFF, ghi `<mesh>.geom` | fixture <1 s; envelope ~5 phút |
+| `plan` | Funnel Tree trên các mesh OFF, ghi `<mesh>.geom` và ảnh tuyến | fixture <1 s; envelope ~5 phút |
 | `simulate` | Dựng world Gazebo cho một dòng GEOM, bay, chấm điểm | ~25 s mỗi goal |
 
 ```bash
@@ -146,6 +146,7 @@ lib/
 tools/
   data/                  # copy_meshes, glb2off, crop_mesh, triangulation, data_viz
   plan/ft_main.py        # OFF -> GEOM
+  plan/route_viz.py      # GEOM -> PNG
   simulate/              # build_world, run_simulate, validate, plugin
 data/
   raw/scenes/city.glb

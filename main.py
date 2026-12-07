@@ -40,6 +40,7 @@ STAGES = {
     'plan': [
         {'run': [PYTHON, 'tools/plan/ft_main.py']},
         {'run': [PYTHON, 'tools/plan/ft_main.py']},
+        {'run': [PYTHON, 'tools/plan/route_viz.py']},
     ],
     'simulate': [
         {'run': [PYTHON, 'tools/simulate/build_world.py']},
@@ -52,7 +53,7 @@ DEFAULT_STAGES = ['data', 'plan', 'simulate']
 
 DESCRIPTIONS = {
     'data': 'city.glb -> OFF, crop 20x20, triangle envelope, previews',
-    'plan': 'Funnel Tree on the fixtures and on the envelope -> GEOM files',
+    'plan': 'Funnel Tree on the fixtures and on the envelope -> GEOM + PNG',
     'simulate': 'one Gazebo world, the flight and its validation',
 }
 
@@ -121,6 +122,7 @@ def stage_commands(name, args):
             '--mesh', str(SURFACE),
             '--output', str(ROUTES),
         ]
+        steps[2]['run'] += ['--goal', str(target)]
         if args.no_clipping:
             steps[0]['run'].append('--no-clipping')
             steps[1]['run'].append('--no-clipping')
